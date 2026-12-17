@@ -1,9 +1,11 @@
 package com.snkrlab.reportes.service;
 
+import com.snkrlab.reportes.dto.EventoVentaKafkaDTO;
 import com.snkrlab.reportes.dto.ProductoVendidoDTO;
 import com.snkrlab.reportes.dto.ResumenReporteDTO;
 import com.snkrlab.reportes.dto.VentaDiariaDTO;
 import com.snkrlab.reportes.model.DetalleVenta;
+import com.snkrlab.reportes.model.EventoVentaKafka;
 import com.snkrlab.reportes.model.Venta;
 import com.snkrlab.reportes.kafka.DetalleVentaMensaje;
 import com.snkrlab.reportes.kafka.VentaRegistradaMensaje;
@@ -39,7 +41,7 @@ public class ReporteService {
     }
 
     @Transactional
-    public boolean registrarVenta(VentaRegistradaMensaje mensaje) {
+    public boolean registrarVenta(VentaRegistradaMensaje mensaje, String topico, int particion, long offset) {
         if (ventaRepository.existsById(mensaje.getOrdenId())) {
             return false;
         }
@@ -62,7 +64,28 @@ public class ReporteService {
 
         // La PK arbitra carreras de entrega. Un conflicto revierte y Kafka reentrega.
         entityManager.persist(venta);
+        entityManager.persist(new EventoVentaKafka(venta, topico, particion, offset));
         return true;
+    }
+
+    @Transactional(readOnly = true)
+    public List<EventoVentaKafkaDTO> obtenerEventosVentasKafka() {
+        return entityManager.createQuery("""
+                SELECT e FROM EventoVentaKafka e
+                ORDER BY e.fechaProcesamiento DESC, e.ordenId DESC
+                """, EventoVentaKafka.class)
+                .setMaxResults(50)
+                .getResultList()
+                .stream()
+                .map(evento -> new EventoVentaKafkaDTO(
+                        evento.getFechaProcesamiento().toInstant(ZoneOffset.UTC),
+                        evento.getOrdenId().toString(),
+                        evento.getTotal(),
+                        evento.getTopico(),
+                        evento.getParticion(),
+                        Long.toString(evento.getOffset())
+                ))
+                .toList();
     }
 
     @Transactional(readOnly = true)

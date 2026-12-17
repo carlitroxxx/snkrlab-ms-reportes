@@ -1,5 +1,6 @@
 package com.snkrlab.reportes.controller;
 
+import com.snkrlab.reportes.dto.EventoVentaKafkaDTO;
 import com.snkrlab.reportes.dto.ResumenReporteDTO;
 import com.snkrlab.reportes.model.Venta;
 import com.snkrlab.reportes.service.ReporteService;
@@ -43,5 +44,10 @@ public class ReporteController {
             LocalDate hasta) {
 
         return reporteService.obtenerVentas(desde, hasta);
+    }
+
+    @GetMapping("/ventas/eventos-kafka")
+    public List<EventoVentaKafkaDTO> obtenerEventosVentasKafka() {
+        return reporteService.obtenerEventosVentasKafka();
     }
 }

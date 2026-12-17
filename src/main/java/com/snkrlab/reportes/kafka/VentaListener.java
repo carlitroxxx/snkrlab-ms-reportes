@@ -29,7 +29,7 @@ class VentaListener {
             throw new IllegalArgumentException("Evento de venta incompleto o con clave incoherente");
         }
 
-        if (reportes.registrarVenta(venta)) {
+        if (reportes.registrarVenta(venta, registro.topic(), registro.partition(), registro.offset())) {
             log.info("Venta {} registrada en Reportes topic={} particion={} offset={}",
                     venta.getOrdenId(), registro.topic(), registro.partition(), registro.offset());
         }

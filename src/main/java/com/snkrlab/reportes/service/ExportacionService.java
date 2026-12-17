@@ -9,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -138,7 +139,7 @@ public class ExportacionService {
                 agregarFila(
                         csv,
                         venta.getOrdenId(),
-                        venta.getFecha(),
+                        ReporteService.fechaEnChile(venta.getFecha()).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
                         item.getNombreProducto(),
                         item.getCantidad(),
                         item.getPrecioUnitario(),

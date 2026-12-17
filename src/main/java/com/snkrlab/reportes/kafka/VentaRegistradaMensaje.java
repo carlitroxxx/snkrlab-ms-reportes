@@ -1,4 +1,4 @@
-package com.snkrlab.reportes.rabbitmq;
+package com.snkrlab.reportes.kafka;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

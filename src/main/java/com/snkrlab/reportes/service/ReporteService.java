@@ -5,9 +5,10 @@ import com.snkrlab.reportes.dto.ResumenReporteDTO;
 import com.snkrlab.reportes.dto.VentaDiariaDTO;
 import com.snkrlab.reportes.model.DetalleVenta;
 import com.snkrlab.reportes.model.Venta;
-import com.snkrlab.reportes.rabbitmq.DetalleVentaMensaje;
-import com.snkrlab.reportes.rabbitmq.VentaRegistradaMensaje;
+import com.snkrlab.reportes.kafka.DetalleVentaMensaje;
+import com.snkrlab.reportes.kafka.VentaRegistradaMensaje;
 import com.snkrlab.reportes.repository.VentaRepository;
+import jakarta.persistence.EntityManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +16,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -24,17 +28,20 @@ import java.util.TreeMap;
 
 @Service
 public class ReporteService {
+    private static final ZoneId ZONA_CHILE = ZoneId.of("America/Santiago");
 
     private final VentaRepository ventaRepository;
+    private final EntityManager entityManager;
 
-    public ReporteService(VentaRepository ventaRepository) {
+    public ReporteService(VentaRepository ventaRepository, EntityManager entityManager) {
         this.ventaRepository = ventaRepository;
+        this.entityManager = entityManager;
     }
 
     @Transactional
-    public void registrarVenta(VentaRegistradaMensaje mensaje) {
+    public boolean registrarVenta(VentaRegistradaMensaje mensaje) {
         if (ventaRepository.existsById(mensaje.getOrdenId())) {
-            return;
+            return false;
         }
 
         Venta venta = new Venta();
@@ -53,7 +60,9 @@ public class ReporteService {
             venta.getItems().add(detalle);
         }
 
-        ventaRepository.save(venta);
+        // La PK arbitra carreras de entrega. Un conflicto revierte y Kafka reentrega.
+        entityManager.persist(venta);
+        return true;
     }
 
     @Transactional(readOnly = true)
@@ -72,7 +81,7 @@ public class ReporteService {
         for (Venta venta : ventas) {
             totalVentas += venta.getTotal();
 
-            LocalDate fecha = venta.getFecha().toLocalDate();
+            LocalDate fecha = fechaEnChile(venta.getFecha()).toLocalDate();
 
             VentaDiariaDTO dia = porDia.computeIfAbsent(
                     fecha,
@@ -169,14 +178,22 @@ public class ReporteService {
         }
 
         LocalDateTime inicio =
-                desde != null ? desde.atStartOfDay() : null;
+                desde != null ? inicioDiaUtc(desde) : null;
 
         LocalDateTime finExclusivo =
-                hasta != null ? hasta.plusDays(1).atStartOfDay() : null;
+                hasta != null ? inicioDiaUtc(hasta.plusDays(1)) : null;
 
         return ventaRepository.buscarPorFechas(
                 inicio,
                 finExclusivo
         );
+    }
+
+    static ZonedDateTime fechaEnChile(LocalDateTime fechaUtc) {
+        return fechaUtc.toInstant(ZoneOffset.UTC).atZone(ZONA_CHILE);
+    }
+
+    private LocalDateTime inicioDiaUtc(LocalDate fecha) {
+        return fecha.atStartOfDay(ZONA_CHILE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
 }

@@ -27,9 +27,26 @@ spring:
         concurrency: 1
         max-concurrency: 1
 
+  kafka:
+    bootstrap-servers: "${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}"
+    consumer:
+      group-id: snkrlab-reportes-ventas-v1
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        allow.auto.create.topics: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: "${AZURE_ISSUER_URI:https://login.microsoftonline.com/}"
           tenant-id: "${AZURE_TENANT_ID:db9d1cc0-8c32-4341-bc72-c348daf096fb}"
+
+snkrlab:
+  kafka:
+    ventas-topic: "${KAFKA_VENTAS_TOPIC:snkrlab-ventas-registradas}"
